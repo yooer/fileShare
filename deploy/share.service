@@ -1,0 +1,17 @@
+# systemd 用户服务模板。%h 表示当前用户的家目录。
+# 如果代码不在 ~/fileShare，请修改下面两处路径；端口和其他参数按需调整。
+# 安装方法见 README 的「部署教程」。
+[Unit]
+Description=fileShare 文件共享服务
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+WorkingDirectory=%h/fileShare
+ExecStart=%h/fileShare/share -addr :8090 -root data -auth auth.json -max-upload 2GB
+Restart=on-failure
+RestartSec=3
+UMask=0022
+
+[Install]
+WantedBy=default.target
