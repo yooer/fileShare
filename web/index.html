@@ -5,6 +5,15 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light dark">
 <title>文件共享</title>
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/icons/icon.svg" type="image/svg+xml">
+<link rel="icon" href="/icons/favicon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#181b21" media="(prefers-color-scheme: dark)">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="文件共享">
+<script src="/static/qrcode.js" defer></script>
 <style>
   :root {
     --bg:#f6f7f9; --card:#fff; --fg:#1f2328; --muted:#6b7280; --line:#e5e7eb; --hover:#f3f4f6; --sel:#eaf1ff; --sel-line:#bfd3fb;
@@ -214,6 +223,35 @@
   .namelist li .m { color:var(--muted); font-size:12px; white-space:nowrap; }
   .namelist li.more { color:var(--muted); justify-content:center; }
 
+  /* 临时链接 */
+  dialog.dlg.wide { width:min(620px, calc(100vw - 32px)); }
+  .sfield { margin-top:14px; }
+  .slabel { font-size:12px; color:var(--muted); margin-bottom:6px; }
+  .srow { display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+  .seg { display:inline-flex; flex-wrap:wrap; gap:2px; padding:3px; border:1px solid var(--line); border-radius:9px; background:var(--bg); }
+  .seg button { border:0; background:transparent; padding:5px 12px; border-radius:6px; cursor:pointer; font-size:13px; color:var(--muted); }
+  .seg button:hover { color:var(--fg); }
+  .seg button.on { background:var(--card); color:var(--fg); font-weight:500; box-shadow:0 1px 2px rgba(0,0,0,.15); }
+  .dlg input.num { width:96px; padding:6px 9px; border:1px solid var(--line); border-radius:8px; background:var(--bg); color:var(--fg); font:inherit; }
+  .linkrow { display:flex; gap:8px; align-items:center; }
+  .linkrow input[type=text] { flex:1; min-width:0; font:13px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+  .qr { display:flex; justify-content:center; margin:14px 0 2px; }
+  .qr img { width:176px; height:176px; image-rendering:pixelated; border-radius:8px; border:1px solid var(--line); }
+  .direct { font-size:12px; color:var(--muted); word-break:break-all; }
+  .direct a { color:var(--accent); cursor:pointer; text-decoration:none; } .direct a:hover { text-decoration:underline; }
+  .slist { display:flex; flex-direction:column; gap:2px; max-height:56vh; overflow:auto; margin:2px -6px; }
+  .sitem { display:flex; align-items:center; gap:10px; padding:8px 6px; border-radius:8px; }
+  .sitem:hover { background:var(--hover); }
+  .sitem .st { flex:1; min-width:0; }
+  .sitem .sn { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .sitem .sm { font-size:12px; color:var(--muted); }
+  .sitem.missing .sn { text-decoration:line-through; color:var(--muted); }
+  .sitem .sm b { color:var(--danger); font-weight:400; }
+  .ib.danger:hover { color:var(--danger); background:var(--danger-soft); }
+  .ib.armed { width:auto; padding:0 9px; color:#fff; background:var(--btn-danger); font-size:12px; }
+  .ib.armed:hover { color:#fff; background:var(--btn-danger-hover); }
+  .steps { margin:8px 0 4px; padding-left:22px; } .steps li { margin:6px 0; }
+
   /* 看图层 */
   .lb { position:fixed; inset:0; z-index:50; background:rgba(0,0,0,.92); color:#fff; user-select:none; animation:fade .15s; }
   @keyframes fade { from { opacity:0; } }
@@ -281,6 +319,9 @@
   <symbol id="i-external" viewBox="0 0 24 24"><path d="M15 3h6v6M10 14 21 3M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></symbol>
   <symbol id="i-home" viewBox="0 0 24 24"><path d="m3 10 9-7 9 7v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M9 22V12h6v10"/></symbol>
   <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></symbol>
+  <symbol id="i-link" viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></symbol>
+  <symbol id="i-install" viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4M12 6v6M9 9l3 3 3-3"/></symbol>
+  <symbol id="i-files" viewBox="0 0 24 24"><path d="M8 3h9l4 4v10a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><path d="M3 8v11a2 2 0 0 0 2 2h9"/></symbol>
   <symbol id="i-clipboard" viewBox="0 0 24 24"><rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/></symbol>
 </svg>
 
@@ -293,6 +334,8 @@
       <button class="btn" id="btnFolder" title="上传文件夹"><svg class="i"><use href="#i-folder-up"/></svg><span class="lbl">上传文件夹</span></button>
       <button class="btn" id="btnMkdir" title="新建文件夹"><svg class="i"><use href="#i-folder-plus"/></svg><span class="lbl">新建文件夹</span></button>
       <span class="sep"></span>
+      <button class="btn icon ghost" id="btnShares" title="临时下载链接"><svg class="i"><use href="#i-link"/></svg></button>
+      <button class="btn icon ghost" id="btnInstall" title="安装到桌面"><svg class="i"><use href="#i-install"/></svg></button>
       <button class="btn icon ghost" id="btnView" title="切换为网格视图"><svg class="i"><use id="viewIcon" href="#i-grid"/></svg></button>
       <button class="btn icon ghost" id="btnRefresh" title="刷新"><svg class="i"><use href="#i-refresh"/></svg></button>
       <button class="btn icon ghost" id="btnLogout" title="退出登录"><svg class="i"><use href="#i-logout"/></svg></button>
@@ -301,6 +344,7 @@
   <div class="selbar" id="selbar" hidden>
     <div class="bar">
       <span class="cnt"><svg class="i"><use href="#i-check-square"/></svg><span id="selCount"></span></span>
+      <button class="btn sm" id="selShare"><svg class="i sm"><use href="#i-link"/></svg><span class="lbl">分享链接</span></button>
       <button class="btn sm" id="selDl"><svg class="i sm"><use href="#i-download"/></svg><span class="lbl">下载</span></button>
       <button class="btn sm danger-ghost" id="selDel"><svg class="i sm"><use href="#i-trash"/></svg><span class="lbl">删除</span></button>
       <button class="btn sm ghost" id="selClear" title="取消选择 (Esc)"><svg class="i sm"><use href="#i-x"/></svg><span class="lbl">取消选择</span></button>
@@ -508,6 +552,7 @@ const ui = (() => {
     if (dlg.open) dlg.close();
     dlg.classList.remove('closing');
     o = opts; pending = false;
+    dlg.classList.toggle('wide', !!o.wide);
     $('dlgTitle').textContent = o.title || '';
     const ic = $('dlgIcon'); ic.textContent = ''; ic.className = 'dicon ' + (o.tone || '');
     const iname = o.icon || { danger: 'trash', warn: 'alert-triangle', info: 'info' }[o.tone];
@@ -590,7 +635,7 @@ function nameError(v, checkDup, except) {
   return '';
 }
 
-async function copyText(text) {
+async function copyText(text, okMsg, quiet) {
   try {
     if (navigator.clipboard && window.isSecureContext) await navigator.clipboard.writeText(text);
     else {
@@ -598,8 +643,10 @@ async function copyText(text) {
       document.body.appendChild(ta); ta.select(); const ok = document.execCommand('copy'); ta.remove();
       if (!ok) throw new Error();
     }
-    toast('已复制路径：' + text, 'ok');
+    toast(okMsg || '已复制路径：' + text, 'ok');
+    return true;
   } catch {
+    if (quiet) return false;
     ui.open({ title: '复制路径', icon: 'copy', body: '浏览器不允许自动复制。路径已全部选中，请按 Ctrl+C 复制：',
               input: { value: text, readonly: true }, okText: '完成', alert: true });
   }
@@ -639,6 +686,7 @@ function entryMenuItems(e) {
   if (!e.isDir) items.push({ icon: 'external', label: '在新标签页打开', run: () => window.open('/view/' + enc(p), '_blank', 'noopener') });
   items.push({ icon: 'download', label: e.isDir ? '下载为 zip' : '下载', run: () => dl(e) });
   items.push('-');
+  items.push({ icon: 'link', label: '生成临时下载链接', run: () => shareDialog([e]) });
   items.push({ icon: 'copy', label: '复制路径', run: () => copyText(absPath(p)) });
   items.push({ icon: 'edit', label: '重命名', run: () => renameItem(e) });
   items.push({ icon: 'check-square', label: selected.has(e.name) ? '取消选择' : '选择', run: () => toggleSel(entries.indexOf(e), false) });
@@ -649,6 +697,7 @@ function entryMenuItems(e) {
 function selectionMenuItems() {
   return [
     { icon: 'download', label: `下载选中的 ${selected.size} 项`, run: downloadSelection },
+    { icon: 'link', label: `为选中的 ${selected.size} 项生成临时链接`, run: () => shareDialog(selectedEntries()) },
     { icon: 'check-square', label: '全选', kbd: 'Ctrl+A', run: selectAll },
     { icon: 'x', label: '取消选择', kbd: 'Esc', run: clearSel },
     '-',
@@ -680,6 +729,15 @@ function hashPath() {
 function go(p) { location.hash = '/' + enc(p); }
 window.addEventListener('hashchange', () => { if (lbIdx >= 0) lbClose(); hideMenu(); load(); });
 
+// goAndWait 跳转到目录并等它真正加载完成。
+// 不能直接 await load()：hashchange 也会触发一次 load，较早的那次会因为不是最新请求而提前返回，此时 cur 还没更新。
+async function goAndWait(p) {
+  if (cur === p) return true;
+  location.hash = '/' + enc(p);
+  for (let i = 0; i < 200 && cur !== p; i++) await new Promise((r) => setTimeout(r, 50));
+  return cur === p;
+}
+
 let loadSeq = 0;
 async function load() {
   const want = hashPath(), seq = ++loadSeq;
@@ -690,6 +748,7 @@ async function load() {
     cur = d.path;
     rootAbs = d.absPath.slice(0, d.absPath.length - (cur === '/' ? 0 : cur.length)) || d.absPath;
     maxUpload = d.maxUpload; entries = d.entries;
+    try { localStorage.setItem('share.lastDir', cur); } catch {}
     const names = new Set(entries.map((e) => e.name));
     for (const n of [...selected]) if (!names.has(n)) selected.delete(n);
     render();
@@ -835,6 +894,7 @@ const selectedEntries = () => entries.filter((e) => selected.has(e.name));
 $('ckAll').onclick = () => { selected.size === entries.length ? clearSel() : selectAll(); };
 $('selClear').onclick = clearSel;
 $('selDl').onclick = downloadSelection;
+$('selShare').onclick = () => shareDialog(selectedEntries());
 $('selDel').onclick = deleteSelection;
 
 // ---------- 打开 / 下载 / 新建 / 重命名 / 删除 ----------
@@ -1185,7 +1245,203 @@ document.addEventListener('keydown', (ev) => {
   else if (ev.key === 'Delete' && selected.size) { ev.preventDefault(); deleteSelection(); }
 });
 
-load();
+// ---------- 临时下载链接 ----------
+const shareURL = (id) => location.origin + '/s/' + id;
+const shareTitle = (s) => s.names.length === 1 ? s.names[0] : `${s.names[0]} 等 ${s.names.length} 项`;
+function fmtLeft(exp) {
+  if (!exp) return '永久有效';
+  const s = exp - Date.now() / 1000;
+  if (s <= 0) return '已过期';
+  if (s < 3600) return `剩余 ${Math.max(1, Math.floor(s / 60))} 分钟`;
+  if (s < 86400) return `剩余 ${Math.floor(s / 3600)} 小时`;
+  return `剩余 ${Math.floor(s / 86400)} 天`;
+}
+const fmtCount = (s) => s.maxDownloads ? `已下载 ${s.downloads}/${s.maxDownloads} 次` : `已下载 ${s.downloads} 次`;
+
+function segmented(opts, def, onPick) {
+  const d = el('div', 'seg'); d.setAttribute('role', 'radiogroup');
+  for (const [label, v] of opts) {
+    const b = el('button', v === def ? 'on' : '', label);
+    b.type = 'button'; b.setAttribute('role', 'radio'); b.setAttribute('aria-checked', String(v === def));
+    b.onclick = () => {
+      d.querySelectorAll('button').forEach((x) => { x.classList.remove('on'); x.setAttribute('aria-checked', 'false'); });
+      b.classList.add('on'); b.setAttribute('aria-checked', 'true'); onPick(v);
+    };
+    d.appendChild(b);
+  }
+  return d;
+}
+function sfield(label, ...nodes) {
+  const f = el('div', 'sfield'); f.appendChild(el('div', 'slabel', label));
+  const r = el('div', 'srow'); r.append(...nodes); f.appendChild(r);
+  return f;
+}
+
+async function shareDialog(list) {
+  if (!list.length) return;
+  let ttl = 86400, max = 0, result = null;
+  const custom = el('input', 'num'); custom.type = 'number'; custom.min = '1'; custom.max = '100000'; custom.value = '10';
+  custom.hidden = true; custom.setAttribute('aria-label', '自定义下载次数');
+  const ok = await ui.open({
+    title: list.length === 1 ? '生成临时下载链接' : `为 ${list.length} 项生成临时下载链接`, icon: 'link',
+    body: [
+      nameList(list.map((x) => ({ ...x, meta: x.isDir ? '文件夹' : fmtSize(x.size) })), 8),
+      sfield('有效期', segmented([['1 小时', 3600], ['1 天', 86400], ['7 天', 604800], ['30 天', 2592000], ['永久', 0]], 86400, (v) => { ttl = v; })),
+      sfield('下载次数', segmented([['不限', 0], ['1 次', 1], ['5 次', 5], ['自定义', -1]], 0, (v) => {
+        max = v; custom.hidden = v !== -1; if (v === -1) { custom.focus(); custom.select(); }
+      }), custom),
+      el('p', 'sub', (list.length > 1 || list[0].isDir ? '对方下载时会打包成一个 zip。' : '') + '拿到链接的人不用登录就能下载，你可以随时在「临时链接」里撤销。'),
+    ],
+    okText: '生成链接',
+    onOk: async () => {
+      let m = max;
+      if (m === -1) {
+        m = Number(custom.value);
+        if (!Number.isInteger(m) || m < 1 || m > 100000) throw new Error('自定义下载次数请填写 1 到 100000 之间的整数');
+      }
+      result = await api('/api/shares', { dir: cur, names: list.map((x) => x.name), ttl, maxDownloads: m });
+    },
+  });
+  if (ok && result) showShareResult(result, true);
+}
+
+async function showShareResult(s, fresh) {
+  const url = shareURL(s.id);
+  const row = el('div', 'linkrow');
+  const inp = el('input'); inp.type = 'text'; inp.readOnly = true; inp.value = url; inp.onclick = () => inp.select();
+  const cp = el('button', 'btn', '复制'); cp.type = 'button';
+  cp.onclick = async () => { if (await copyText(url, '已复制链接')) cp.textContent = '已复制'; };
+  row.append(inp, cp);
+  const body = [el('p', 'sub', `「${shareTitle(s)}」· ${fmtLeft(s.expires)} · ${s.maxDownloads ? '最多下载 ' + s.maxDownloads + ' 次' : '下载次数不限'}`), row];
+  if (typeof qrcode === 'function') {
+    try {
+      const q = qrcode(0, 'M'); q.addData(url); q.make();
+      const box = el('div', 'qr'), img = el('img'); img.src = q.createDataURL(5, 4); img.alt = '链接二维码，手机扫码下载';
+      box.appendChild(img); body.push(box);
+      body.push(el('p', 'sub', '手机扫码即可打开下载页'));
+    } catch {}
+  }
+  const direct = el('p', 'direct');
+  const da = el('a', '', '复制直链'); da.onclick = () => copyText(url + '/dl', '已复制直链');
+  direct.append('直链（可以用 wget、curl 直接下载）：' + url + '/dl　', da);
+  body.push(direct);
+  if (fresh && await copyText(url, '链接已生成，并已复制到剪贴板', true)) cp.textContent = '已复制';
+  await ui.open({ title: fresh ? '链接已生成' : '临时下载链接', icon: 'link', body, okText: '完成', alert: true });
+}
+
+async function sharesDialog() {
+  let list;
+  try { list = (await api('/api/shares')).shares; } catch (e) { return toast(e.message, 'err'); }
+  const wrap = el('div', 'slist');
+  let reopen = false;
+  const draw = () => {
+    wrap.textContent = '';
+    if (!list.length) { wrap.appendChild(el('p', 'sub', '还没有有效的临时链接。在文件的「⋯」菜单或右键菜单里选择「生成临时下载链接」就能创建。')); return; }
+    for (const s of list) {
+      const item = el('div', 'sitem' + (s.missing ? ' missing' : ''));
+      const ic = s.names.length === 1 ? typeIcon({ name: s.names[0], isDir: s.isDir }) : icon('files', 't-file');
+      const txt = el('div', 'st');
+      const meta = el('div', 'sm', `${s.dir} · ${fmtLeft(s.expires)} · ${fmtCount(s)}`);
+      if (s.missing) { meta.append(' · '); meta.appendChild(el('b', '', '文件已不存在')); }
+      else if (s.maxDownloads && s.downloads >= s.maxDownloads) { meta.append(' · '); meta.appendChild(el('b', '', '次数已用完')); }
+      txt.append(el('div', 'sn', shareTitle(s)), meta);
+      txt.title = s.names.join('\n');
+      const mk = (ic2, title, fn) => { const b = el('button', 'ib'); b.type = 'button'; b.title = title; b.appendChild(icon(ic2)); b.onclick = fn; return b; };
+      const view = mk('link', '查看链接和二维码', () => { reopen = true; showShareResult(s, false).then(() => { if (reopen) sharesDialog(); }); });
+      const cp = mk('copy', '复制链接', () => copyText(shareURL(s.id), '已复制链接'));
+      const del = mk('trash', '撤销链接', async () => {
+        if (!del.classList.contains('armed')) { // 第一次点击变成「确认撤销」，3 秒内再点一次才执行
+          del.classList.add('armed'); del.textContent = '确认撤销';
+          setTimeout(() => { if (del.isConnected && del.classList.contains('armed')) { del.classList.remove('armed'); del.textContent = ''; del.appendChild(icon('trash')); } }, 3000);
+          return;
+        }
+        try { await api('/api/shares/revoke', { id: s.id }); list.splice(list.indexOf(s), 1); draw(); toast('已撤销链接，对方将无法再下载', 'ok'); }
+        catch (e) { toast(e.message, 'err'); }
+      });
+      del.classList.add('danger');
+      item.append(ic, txt, view, cp, del);
+      wrap.appendChild(item);
+    }
+  };
+  draw();
+  await ui.open({ title: `临时下载链接（${list.length}）`, icon: 'link', wide: true, body: [wrap], okText: '关闭', alert: true });
+}
+$('btnShares').onclick = sharesDialog;
+
+// ---------- 安装到桌面（PWA） ----------
+let installEvt = null;
+const isStandalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+function updateInstallBtn() { $('btnInstall').hidden = isStandalone(); }
+window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); installEvt = e; updateInstallBtn(); });
+window.addEventListener('appinstalled', () => { installEvt = null; toast('已安装到桌面', 'ok'); updateInstallBtn(); });
+$('btnInstall').onclick = async () => {
+  if (installEvt) {
+    const e = installEvt; installEvt = null;
+    e.prompt();
+    try { await e.userChoice; } catch {}
+    return;
+  }
+  installGuide();
+};
+function installGuide() {
+  const ua = navigator.userAgent;
+  const ios = /iPhone|iPad|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const android = /Android/.test(ua), edge = /Edg\//.test(ua), chrome = /Chrome\//.test(ua) && !edge, firefox = /Firefox\//.test(ua);
+  const safari = /Safari\//.test(ua) && !chrome && !edge && !android;
+  let steps;
+  if (ios) steps = ['用 Safari 打开本页', '点底部的「分享」按钮（方框加向上箭头）', '选择「添加到主屏幕」，再点「添加」'];
+  else if (android) steps = ['点右上角的「⋮」菜单', '选择「安装应用」（或「添加到主屏幕」）', '安装后，在相册或文件管理器里点「分享」，就能直接选「文件共享」上传'];
+  else if (edge) steps = ['点右上角的「…」菜单', '选择「应用」→「将此站点作为应用安装」', '点「安装」'];
+  else if (chrome) steps = ['点地址栏右侧的「安装」图标；如果没有，点右上角的「⋮」菜单', '选择「投放、保存和分享」→「将页面作为应用安装…」', '点「安装」'];
+  else if (safari) steps = ['在菜单栏选择「文件」→「添加到程序坞」', '点「添加」'];
+  else if (firefox) steps = ['Firefox 电脑版暂时不支持把网页安装成应用', '建议用 Chrome 或 Edge 打开本页再安装'];
+  else steps = ['在浏览器菜单里找「安装应用」或「添加到主屏幕」'];
+  const ol = el('ol', 'steps'); steps.forEach((t) => ol.appendChild(el('li', '', t)));
+  const body = ['安装后桌面上会出现「文件共享」图标，打开是独立窗口，用起来和普通软件一样。', ol];
+  if (!window.isSecureContext) body.push(warnLine('当前是 HTTP 连接，浏览器只能创建普通快捷方式。请改用 https 地址打开后再安装。'));
+  ui.open({ title: '安装到桌面', icon: 'install', body, okText: '知道了', alert: true });
+}
+updateInstallBtn();
+if ('serviceWorker' in navigator && window.isSecureContext) navigator.serviceWorker.register('/sw.js').catch(() => {});
+
+// ---------- 安卓「分享到 → 文件共享」 ----------
+// Service Worker 把系统分享过来的文件存在缓存 share-inbox 里，这里取出来让用户选择目标文件夹后上传
+async function takeSharedFiles() {
+  if (location.search.includes('shared=')) history.replaceState(null, '', '/' + location.hash);
+  if (!('caches' in window) || !window.isSecureContext) return;
+  let c, keys;
+  try { c = await caches.open('share-inbox'); keys = await c.keys(); } catch { return; }
+  if (!keys.length) return;
+  const files = [];
+  for (const k of keys) {
+    const r = await c.match(k);
+    if (r) {
+      const blob = await r.blob();
+      let name = decodeURIComponent(r.headers.get('X-Name') || '');
+      if (!name) { const d = new Date(), p = (x) => String(x).padStart(2, '0'); name = `分享-${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}.txt`; }
+      files.push(new File([blob], name, { type: blob.type }));
+    }
+    await c.delete(k);
+  }
+  if (!files.length) return;
+  const taken = new Set();
+  const list = files.map((f) => { const n = pasteName(f, taken); taken.add(n); return { file: f, name: n }; });
+  let last = '/';
+  try { last = localStorage.getItem('share.lastDir') || '/'; } catch {}
+  const dir = await ui.open({
+    title: `上传分享的 ${list.length} 个文件`, icon: 'upload',
+    body: [nameList(list.map((x) => ({ name: x.name, meta: fmtSize(x.file.size) })))],
+    input: { label: '上传到文件夹', value: last },
+    okText: '上传',
+    validate: (v) => (v.startsWith('/') ? '' : '路径要以 / 开头，例如 /截图'),
+    onOk: (v) => api('/api/list?path=' + encodeURIComponent(v)), // 确认文件夹存在
+  });
+  if (!dir) { toast('已取消上传分享的文件', 'info'); return; }
+  if (!(await goAndWait(dir))) { toast('打开文件夹失败，请重新分享', 'err'); return; }
+  startUpload(list.map((x) => ({ file: x.file, rel: x.name })), []);
+}
+
+load().then(takeSharedFiles);
 </script>
 </body>
 </html>

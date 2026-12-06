@@ -17,7 +17,9 @@
   - [5. 注册为系统服务（开机自启）](#5-注册为系统服务开机自启)
   - [6. 开放防火墙端口](#6-开放防火墙端口)
   - [7. 配置 HTTPS（强烈推荐）](#7-配置-https强烈推荐)
-  - [8. 日常维护](#8-日常维护)
+  - [8. 安装到桌面](#8-安装到桌面)
+  - [9. 日常维护](#9-日常维护)
+- [临时下载链接](#临时下载链接)
 - [命令行参数](#命令行参数)
 - [HTTP 接口](#http-接口)
 - [安全说明](#安全说明)
@@ -33,6 +35,12 @@
 - 下载文件支持断点续传；下载文件夹或多选的项目时，服务端边打包边输出 zip，不占用临时空间
 - 每一项都能"复制路径"，复制的是服务器上的绝对路径，方便在服务器上用脚本或 AI 助手直接读取
 
+**临时下载链接（免登录）**
+- 给文件、文件夹或多选的项目生成一个链接，对方**不用登录**就能下载；文件夹和多个项目会打包成 zip
+- 可以设置有效期（1 小时 / 1 天 / 7 天 / 30 天 / 永久）和下载次数（不限 / 1 次 / 5 次 / 自定义）
+- 对方打开链接看到的是下载页，显示文件信息和图片预览；另外提供直链，可以用 wget、curl 下载，单个文件支持断点续传
+- 生成链接时同时显示二维码，手机扫码就能下载；所有链接都可以在管理面板里查看、复制和随时撤销
+
 **浏览与预览**
 - 列表和网格两种视图；图片显示缩略图，由服务端生成并缓存，能按 EXIF 自动纠正照片方向
 - 点击图片在当前页面全屏查看，可以用 ‹ ›、键盘 ← →、手机左右滑动切换图片
@@ -43,11 +51,13 @@
 - 所有确认和输入都用页面内的对话框；新建和重命名时实时校验名称；同名文件覆盖前会先确认
 - 上传有进度条，显示速度和剩余时间，可以中途取消
 - 支持深色模式，手机上也能正常使用
+- 可以**安装到桌面**（PWA），有独立窗口和图标；安卓上安装后，可以在相册或文件管理器里「分享」给文件共享，直接上传
 
 **安全**
 - 账号密码登录，密码用 PBKDF2-SHA256 哈希保存；同一 IP 连续输错 5 次密码锁定 15 分钟
 - 文件访问全部经过 Go 的 `os.Root`，可以阻止 `../` 和符号链接逃出存储目录
 - 防 CSRF；预览文本和 SVG 时会隔离运行，上传的 HTML 页面不会执行脚本
+- 内置 HTTPS（Go 标准库），同一端口的 HTTP 请求自动跳转到 HTTPS；证书续期后自动加载，不用重启
 
 ## 截图
 
@@ -56,6 +66,8 @@
 | ![网格视图](docs/screenshots/grid.png) | ![右键菜单](docs/screenshots/context-menu.png) |
 | **删除确认** | **Ctrl+V 粘贴上传** |
 | ![删除确认](docs/screenshots/delete-dialog.png) | ![粘贴上传](docs/screenshots/paste.png) |
+| **生成临时下载链接** | **对方看到的下载页（免登录）** |
+| ![临时下载链接](docs/screenshots/share-link.png) | ![下载页](docs/screenshots/share-page.png) |
 | **深色模式** | **手机** |
 | ![深色模式](docs/screenshots/dark.png) | <img src="docs/screenshots/mobile.png" width="260" alt="手机"> |
 
@@ -168,18 +180,90 @@ sudo firewall-cmd --permanent --add-port=8090/tcp && sudo firewall-cmd --reload
 
 **云服务器**（阿里云、腾讯云、AWS 等）还需要在控制台的**安全组**里放行 TCP 8090 端口。
 
-> 如果按第 7 步配置了 HTTPS 反向代理，就**不要**对外开放 8090，只开放 80 和 443。
+> 如果按第 7 步的方式 B 配置了反向代理，就**不要**对外开放 8090，只开放 80 和 443。
 
 ### 7. 配置 HTTPS（强烈推荐）
 
-直接用 HTTP 访问时，密码和文件都是明文传输。如果你有域名，建议在前面加一层反向代理来提供 HTTPS。先把域名解析到服务器 IP，然后任选下面一种方式。
+直接用 HTTP 访问时，密码和文件都是明文传输；而且浏览器只允许 HTTPS 网站**安装到桌面**、使用**安卓分享**。下面两种方式任选一种：
 
-**第一步：让 fileShare 只监听本机，并信任反向代理**
+| | 方式 A：内置 HTTPS（推荐） | 方式 B：反向代理（Caddy / Nginx） |
+|---|---|---|
+| 需要域名吗 | 不需要，可以用 sslip.io 的免费域名 | 需要自己的域名（也可以用 sslip.io） |
+| 访问端口 | 继续用 8090，例如 `https://1-2-3-4.sslip.io:8090` | 443，例如 `https://files.example.com` |
+| 占用 80/443 | 只在**申请和续期证书**时临时占用 80 端口几秒钟（大约 60 天一次） | 一直占用 80 和 443 |
+| 额外软件 | lego（单个可执行文件，用来申请证书） | Caddy 或 Nginx |
+
+#### 方式 A：内置 HTTPS + 免费证书（不用买域名）
+
+fileShare 自己提供 HTTPS，证书用 [lego](https://github.com/go-acme/lego) 向 Let's Encrypt 免费申请。
+
+**A-1. 选一个域名**
+
+没有域名的话，可以直接用 [sslip.io](https://sslip.io)：把服务器 IP 里的点换成横线，后面加上 `.sslip.io`，比如 IP 是 `1.2.3.4`，域名就是 `1-2-3-4.sslip.io`。它会自动解析回这个 IP，**不用注册**。下面的命令都用 `1-2-3-4.sslip.io` 举例，请换成你自己的域名。
+
+> 也可以用 [DuckDNS](https://www.duckdns.org) 这类免费域名服务，或者自己的域名。
+
+**A-2. 安装 lego 并申请证书**
+
+```bash
+# 下载 lego（版本号可以在 https://github.com/go-acme/lego/releases 查最新的；ARM 服务器把 amd64 换成 arm64）
+cd /tmp
+wget https://github.com/go-acme/lego/releases/download/v5.7.0/lego_v5.7.0_linux_amd64.tar.gz
+tar xzf lego_v5.7.0_linux_amd64.tar.gz lego && sudo install -m 755 lego /usr/local/bin/lego
+
+# 申请证书需要临时用一下 80 端口（Let's Encrypt 规定只能通过 80 或 443 验证）
+sudo ufw allow 80/tcp          # 云服务器还要在安全组里放行 TCP 80
+sudo lego run --accept-tos --path /etc/lego --http --http.address :80 -d 1-2-3-4.sslip.io
+```
+
+看到 `Server responded with a certificate` 就说明申请成功了，证书保存在 `/etc/lego/certificates/`。
+
+> 申请证书时如果 80 端口被其他程序占用，会提示 `address already in use`。可以先停掉那个程序，或者改用方式 B。
+
+**A-3. 把证书交给 fileShare，并设置自动续期**
+
+```bash
+cd ~/fileShare
+# 部署脚本：把证书复制到 fileShare 的 tls/ 目录。先修改脚本开头的 DOMAIN、RUN_USER、DST 三个变量
+sudo install -m 755 deploy/cert/share-cert-deploy /usr/local/sbin/share-cert-deploy
+sudo nano /usr/local/sbin/share-cert-deploy
+sudo /usr/local/sbin/share-cert-deploy          # 先手动执行一次
+ls -l tls/                                      # 应该能看到 cert.pem 和 key.pem
+
+# 自动续期：每天检查一次，证书剩余约 1/3 有效期时才会真正续期
+sudo cp deploy/cert/share-cert-renew.service deploy/cert/share-cert-renew.timer /etc/systemd/system/
+sudo sed -i 's/1-2-3-4.sslip.io/你的域名/' /etc/systemd/system/share-cert-renew.service
+sudo systemctl daemon-reload && sudo systemctl enable --now share-cert-renew.timer
+sudo systemctl start share-cert-renew.service && sudo journalctl -u share-cert-renew -n 3   # 测试一次，会显示 Skip renewal
+```
+
+续期成功后，fileShare 会**自动加载新证书**，不用重启。如果续期那天 80 端口刚好被占用，第二天会自动重试；证书有效期 90 天，续期从第 60 天开始，有 30 天的缓冲时间。
+
+**A-4. 启用 HTTPS**
+
+编辑 `~/.config/systemd/user/share.service`，把 `ExecStart` 改成（加上最后两个参数）：
+
+```ini
+ExecStart=%h/fileShare/share -addr :8090 -root data -auth auth.json -shares shares.json -max-upload 2GB -tls-cert tls/cert.pem -tls-key tls/key.pem
+```
+
+```bash
+systemctl --user daemon-reload && systemctl --user restart share
+journalctl --user -u share -n 1        # 应该显示「share 已启动（HTTPS…）」
+```
+
+现在打开 `https://1-2-3-4.sslip.io:8090` 就是 HTTPS 了。用旧地址 `http://1.2.3.4:8090` 访问时，会**自动跳转**到新的 https 地址，以前的书签不会失效。
+
+> 注意：要用**域名**访问。直接用 `https://1.2.3.4:8090` 访问时，浏览器会提示证书和地址不匹配。
+
+#### 方式 B：反向代理（Caddy / Nginx）
+
+**B-1. 让 fileShare 只监听本机，并信任反向代理**
 
 编辑 `~/.config/systemd/user/share.service`，把 `ExecStart` 改成：
 
 ```ini
-ExecStart=%h/fileShare/share -addr 127.0.0.1:8090 -trust-proxy -root data -auth auth.json -max-upload 2GB
+ExecStart=%h/fileShare/share -addr 127.0.0.1:8090 -trust-proxy -root data -auth auth.json -shares shares.json -max-upload 2GB
 ```
 
 ```bash
@@ -189,7 +273,7 @@ sudo ufw delete allow 8090/tcp      # 8090 不再需要对外开放
 
 > `-trust-proxy` 的作用：让程序从反向代理传来的 `X-Forwarded-For` 请求头里取用户的真实 IP。不开的话，所有请求看起来都来自 `127.0.0.1`，一个人连续输错密码就会把**所有人**都锁在外面。这个参数**必须**和 `-addr 127.0.0.1:端口` 一起用，否则别人可以伪造请求头。
 
-**第二步，方式 A：Caddy（最简单，自动申请和续期证书）**
+**B-2（Caddy，最简单，自动申请和续期证书）**
 
 ```bash
 sudo apt install -y caddy
@@ -204,7 +288,7 @@ sudo ufw allow 80/tcp && sudo ufw allow 443/tcp
 
 把 `files.example.com` 换成你的域名。打开 `https://你的域名` 就能访问，证书由 Caddy 自动申请并续期。Caddy 默认不限制上传大小，也不会缓存上传的内容，不需要额外配置。
 
-**第二步，方式 B：Nginx**
+**B-2（Nginx）**
 
 ```nginx
 server {
@@ -235,7 +319,19 @@ server {
 
 证书可以用 `sudo apt install certbot python3-certbot-nginx && sudo certbot --nginx -d files.example.com` 申请。
 
-### 8. 日常维护
+### 8. 安装到桌面
+
+配置好 HTTPS 后，可以把文件共享安装成桌面应用：有独立窗口和图标，不显示浏览器地址栏，用起来和普通软件一样。
+
+- **电脑（Chrome / Edge）**：点地址栏右侧的「安装」图标，或者点页面顶栏的「安装到桌面」按钮
+- **安卓（Chrome）**：菜单 →「安装应用」。安装后，在相册或文件管理器里选中文件 →「分享」→「文件共享」，就能直接上传
+- **iPhone / iPad（Safari）**：分享按钮 →「添加到主屏幕」
+
+页面顶栏的「安装到桌面」按钮会根据你用的浏览器显示具体步骤。
+
+> 浏览器规定只有 **HTTPS** 网站才能安装成应用、接收安卓分享。用 HTTP 访问时，只能在 Chrome 或 Edge 的菜单里创建普通快捷方式。
+
+### 9. 日常维护
 
 | 操作 | 命令 |
 |---|---|
@@ -245,7 +341,28 @@ server {
 | 修改密码 | `cd ~/fileShare && ./share passwd && systemctl --user restart share`（所有已登录的设备都要重新登录） |
 | 升级到新版本 | `cd ~/fileShare && git pull && go build -o share . && systemctl --user restart share` |
 | 清理缩略图缓存 | `rm -rf ~/fileShare/cache`（会自动重新生成） |
-| 备份 | 备份 `data/`（所有文件）和 `auth.json`（账号）即可；`cache/` 不用备份 |
+| 查看证书到期时间 | `openssl x509 -in ~/fileShare/tls/cert.pem -noout -enddate` |
+| 查看自动续期状态 | `systemctl list-timers share-cert-renew.timer` 和 `sudo journalctl -u share-cert-renew -n 5` |
+| 备份 | 备份 `data/`（所有文件）、`auth.json`（账号）和 `shares.json`（临时链接）即可；`cache/` 不用备份 |
+
+## 临时下载链接
+
+在文件或文件夹的「⋯」菜单、右键菜单里选「**生成临时下载链接**」，或者多选后点顶部的「分享链接」：
+
+1. 选择有效期和下载次数，点「生成链接」
+2. 链接会自动复制到剪贴板，同时显示二维码
+3. 把链接发给对方。对方打开后看到下载页，**不用登录**，点「下载」就行
+
+![链接管理](docs/screenshots/share-manage.png)
+
+点顶栏的 🔗 按钮，可以查看所有有效的链接：剩余时间、已下载次数。可以复制链接，也可以随时**撤销**（为防止误点，需要点两次确认）。
+
+几点说明：
+- 链接地址形如 `https://你的域名:8090/s/<32 位随机码>`，随机码有 128 位，无法被猜到。直链是在后面加 `/dl`。
+- 链接指向文件的**路径**。文件被删除或改名后，链接会提示"文件已不存在"。
+- 计数规则：只有从头开始的完整下载才算一次；打开下载页、断点续传、`HEAD` 请求都不计数。下载次数用完后的 6 小时内，仍然允许续传没下完的文件。
+- 过期的链接会自动清理。链接保存在 `shares.json` 里，服务重启后仍然有效。修改登录密码**不会**让已分享的链接失效，要让链接失效请撤销。
+- 免登录只能访问链接指定的文件，访问其他接口仍然需要登录。
 
 ## 命令行参数
 
@@ -262,7 +379,10 @@ server {
 | `-cache` | `cache` | 缩略图缓存目录，不能放在存储目录里 |
 | `-max-upload` | `2GB` | 单次上传请求的大小上限，也就是单个文件的大小上限（网页会自动把多个文件分批上传），可以写 `500MB`、`10GB` 等 |
 | `-session-ttl` | `168h` | 登录有效期，默认 7 天 |
-| `-trust-proxy` | 关闭 | 部署在反向代理后面时开启，详见[第 7 步](#7-配置-https强烈推荐) |
+| `-shares` | `shares.json` | 临时下载链接的保存文件，不能放在存储目录里 |
+| `-tls-cert` | 无 | TLS 证书文件（PEM）。和 `-tls-key` 一起设置后启用内置 HTTPS，详见[第 7 步方式 A](#方式-a内置-https--免费证书不用买域名) |
+| `-tls-key` | 无 | TLS 私钥文件（PEM） |
+| `-trust-proxy` | 关闭 | 部署在反向代理后面时开启，详见[第 7 步方式 B](#方式-b反向代理caddy--nginx) |
 
 ## HTTP 接口
 
@@ -297,10 +417,16 @@ curl -b cj.txt -OJ 'http://localhost:8090/dl/文档/报告.pdf'
 | GET | `/zip?dir=/a&n=x&n=y` | 把同一目录下的多个项目打包成一个 zip 下载 |
 | GET | `/view/<路径>` | 在浏览器里预览 |
 | GET | `/thumb/<路径>` | 图片缩略图 |
+| GET | `/api/shares` | 列出临时下载链接 |
+| POST | `/api/shares` | 生成临时下载链接 `{"dir":"/a","names":["x","y"],"ttl":86400,"maxDownloads":0}`，`ttl` 单位是秒，0 表示永久；`maxDownloads` 为 0 表示不限 |
+| POST | `/api/shares/revoke` | 撤销链接 `{"id":"..."}` |
+| GET | `/s/<id>` | 下载页（**免登录**） |
+| GET | `/s/<id>/dl` | 直接下载（**免登录**） |
 
 ## 安全说明
 
-- **建议一定要配 HTTPS**（见部署教程第 7 步）。不配的话，登录密码和文件内容都是明文传输。
+- **建议一定要配 HTTPS**（见部署教程第 7 步）。不配的话，登录密码、文件内容和临时下载链接都是明文传输。
+- 临时下载链接任何人拿到都能下载，请只发给需要的人；不用了就及时撤销，或者设置较短的有效期和下载次数。下载页禁止搜索引擎收录。
 - 程序只有一个账号，适合个人或小团队使用，不支持多用户权限。
 - 上传同名文件会**直接覆盖**（网页上会先确认）；删除**不能恢复**，重要文件请定期备份 `data/`。
 - 预览文本和 SVG 时，响应会带 `Content-Security-Policy: sandbox`，HTML 只显示源码，所以上传的网页不能在本站里执行脚本。
@@ -309,12 +435,12 @@ curl -b cj.txt -OJ 'http://localhost:8090/dl/文档/报告.pdf'
 ## 开发与测试
 
 ```bash
-go vet . && go test .        # 单元测试：缩略图、EXIF、打包、批量删除、代理 IP 识别等
+go vet . && go test .        # 单元测试：缩略图、EXIF、打包、批量删除、临时链接、内置 HTTPS、代理 IP 识别等
 ```
 
 > 用 `go test .`，**不要**用 `go test ./...`。`./...` 会扫描 `data/` 目录，把用户上传的文件也当成代码，遇到中文目录名就会报错。
 
-**前端端到端测试**：用 Playwright 驱动真实的 Chromium 浏览器，把登录、新建、重命名、右键菜单、多选下载和删除、网格视图、看图、覆盖确认、粘贴上传、取消上传等功能都实际操作一遍，共 38 项检查，并生成截图。
+**前端端到端测试**：用 Playwright 驱动真实的 Chromium 浏览器，把登录、新建、重命名、右键菜单、多选下载和删除、网格视图、看图、覆盖确认、粘贴上传、取消上传、临时链接（包括在没有登录的浏览器里下载）、PWA 和安卓分享接收、离线页等功能都实际操作一遍，共 56 项检查，并生成截图。
 
 ```bash
 python3 -m venv ~/tools/pwvenv
@@ -334,11 +460,19 @@ SHARE_DIR=$PWD bash e2e/run.sh          # 截图保存在 ~/share-e2e-shots/
 ├── handlers.go        列目录、上传、下载、zip 打包、预览、新建、重命名、删除
 ├── thumb.go           缩略图生成：缩放、EXIF 方向、缓存
 ├── auth.go            账号密码（PBKDF2）、登录 Cookie 签名、登录失败限制、passwd 子命令
-├── web/               网页界面（index.html、login.html），编译时打包进程序
-├── deploy/            systemd 服务模板
+├── shares.go          临时下载链接：保存、过期和次数限制、免登录下载页
+├── tls.go             内置 HTTPS：同一端口区分 HTTP/HTTPS、证书自动重新加载
+├── web/               网页界面，编译时打包进程序
+│   ├── index.html     主界面
+│   ├── login.html     登录页
+│   ├── share.html     临时链接下载页（模板）
+│   ├── sw.js          Service Worker（离线页、安卓分享接收）
+│   ├── manifest.webmanifest、offline.html、icons/   PWA 清单、离线页、图标
+│   └── static/qrcode.js   二维码库（qrcode-generator，MIT 协议）
+├── deploy/            systemd 服务模板；cert/ 里是证书部署和自动续期的模板
 ├── e2e/               Playwright 端到端测试
 ├── docs/screenshots/  README 截图
 └── *_test.go          单元测试
 ```
 
-运行时会生成以下文件，都已加入 `.gitignore`：`share`（程序本身）、`data/`（上传的文件）、`auth.json`（账号）、`cache/`（缩略图缓存）。
+运行时会生成以下文件，都已加入 `.gitignore`：`share`（程序本身）、`data/`（上传的文件）、`auth.json`（账号）、`shares.json`（临时链接）、`cache/`（缩略图缓存）、`tls/`（证书）。

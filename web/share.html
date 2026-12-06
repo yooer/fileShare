@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta name="color-scheme" content="light dark">
+<meta name="referrer" content="no-referrer">
+<title>{{if .Error}}{{.ErrorTitle}}{{else}}{{.Title}}{{end}} · 文件分享</title>
+<link rel="icon" href="/icons/icon.svg" type="image/svg+xml">
+<style>
+  :root { --bg:#f6f7f9; --card:#fff; --fg:#1f2328; --muted:#6b7280; --line:#e5e7eb; --hover:#f3f4f6; --accent:#2563eb; --btn:#2563eb; --btn-hover:#1d4ed8;
+          --ok:#16a34a; --danger:#dc2626; --danger-soft:#fef2f2;
+          --t-dir:#f59e0b; --t-img:#10b981; --t-pdf:#ef4444; --t-zip:#8b5cf6; --t-video:#ec4899; --t-audio:#06b6d4; --t-file:#64748b; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#0f1115; --card:#181b21; --fg:#e6e8eb; --muted:#9aa3ad; --line:#2a2f37; --hover:#20242b; --accent:#5b8def; --btn:#3b6fe0; --btn-hover:#4f7fe8;
+            --ok:#4ade80; --danger:#f87171; --danger-soft:#3a1d1f; --t-file:#94a3b8; }
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; min-height:100vh; background:var(--bg); color:var(--fg); display:flex; align-items:flex-start; justify-content:center; padding:48px 16px;
+         font:14px/1.6 -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif; }
+  .card { width:100%; max-width:560px; background:var(--card); border:1px solid var(--line); border-radius:16px; padding:28px; box-shadow:0 1px 2px rgba(0,0,0,.04), 0 12px 32px rgba(0,0,0,.06); }
+  .i { width:20px; height:20px; flex:none; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
+  .brand { display:flex; align-items:center; gap:8px; color:var(--muted); font-size:13px; margin-bottom:20px; }
+  .brand .i { color:var(--accent); width:18px; height:18px; }
+  .head { display:flex; gap:14px; align-items:center; }
+  .big { width:52px; height:52px; border-radius:12px; background:var(--hover); display:flex; align-items:center; justify-content:center; flex:none; }
+  .big .i { width:28px; height:28px; stroke-width:1.7; }
+  h1 { font-size:18px; margin:0; word-break:break-all; line-height:1.4; }
+  .meta { color:var(--muted); font-size:13px; margin-top:2px; }
+  .pv { margin:20px 0 4px; display:flex; justify-content:center; }
+  .pv img { max-width:100%; max-height:50vh; border-radius:10px; border:1px solid var(--line); object-fit:contain;
+            background:repeating-conic-gradient(#ddd 0 25%, #fff 0 50%) 0 0/16px 16px; }
+  ul { list-style:none; margin:18px 0 0; padding:4px; border:1px solid var(--line); border-radius:10px; max-height:320px; overflow:auto; }
+  li { display:flex; align-items:center; gap:10px; padding:6px 8px; border-radius:6px; }
+  li:hover { background:var(--hover); }
+  li .n { flex:1; min-width:0; word-break:break-all; }
+  li .s { color:var(--muted); font-size:12px; white-space:nowrap; }
+  li.more { color:var(--muted); justify-content:center; }
+  .t-dir { color:var(--t-dir); } .t-img { color:var(--t-img); } .t-pdf { color:var(--t-pdf); } .t-zip { color:var(--t-zip); }
+  .t-video { color:var(--t-video); } .t-audio { color:var(--t-audio); } .t-file, .t-multi { color:var(--t-file); }
+  .t-dir .i, .i.t-dir { fill:color-mix(in srgb, var(--t-dir) 22%, transparent); }
+  .info { display:flex; flex-wrap:wrap; gap:6px 16px; margin-top:18px; color:var(--muted); font-size:13px; }
+  .info span { display:inline-flex; align-items:center; gap:5px; }
+  .info .i { width:15px; height:15px; }
+  .dl { display:flex; align-items:center; justify-content:center; gap:8px; width:100%; margin-top:20px; padding:12px; border:0; border-radius:10px;
+        background:var(--btn); color:#fff; font:inherit; font-size:16px; font-weight:500; text-decoration:none; cursor:pointer; }
+  .dl:hover { background:var(--btn-hover); }
+  .direct { margin-top:14px; font-size:12px; color:var(--muted); }
+  .direct .row { display:flex; gap:6px; margin-top:4px; }
+  .direct input { flex:1; min-width:0; padding:7px 9px; border:1px solid var(--line); border-radius:7px; background:var(--bg); color:var(--fg); font:12px ui-monospace, SFMono-Regular, Menlo, monospace; }
+  .direct button { padding:6px 12px; border:1px solid var(--line); border-radius:7px; background:var(--card); color:var(--fg); font:inherit; cursor:pointer; white-space:nowrap; }
+  .direct button:hover { background:var(--hover); }
+  .err { text-align:center; padding:12px 0 4px; }
+  .err .big { margin:0 auto 14px; background:var(--danger-soft); color:var(--danger); }
+  .err p { color:var(--muted); margin:6px 0 0; }
+  @media (max-width: 480px) { body { padding:20px 12px; } .card { padding:20px; } }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-dir" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></symbol>
+  <symbol id="i-file" viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/></symbol>
+  <symbol id="i-pdf" viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h6"/></symbol>
+  <symbol id="i-img" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-5-5L5 21"/></symbol>
+  <symbol id="i-zip" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="5" rx="1"/><path d="M5 9v10a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V9M10 13h4"/></symbol>
+  <symbol id="i-video" viewBox="0 0 24 24"><rect x="2" y="6" width="14" height="12" rx="2"/><path d="m16 10 6-3v10l-6-3"/></symbol>
+  <symbol id="i-audio" viewBox="0 0 24 24"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></symbol>
+  <symbol id="i-multi" viewBox="0 0 24 24"><path d="M8 3h9l4 4v10a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><path d="M3 8v11a2 2 0 0 0 2 2h9"/></symbol>
+  <symbol id="i-download" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></symbol>
+  <symbol id="i-hash" viewBox="0 0 24 24"><path d="M4 9h16M4 15h16M10 3 8 21M16 3l-2 18"/></symbol>
+  <symbol id="i-box" viewBox="0 0 24 24"><path d="M21 8 12 3 3 8v8l9 5 9-5z"/><path d="m3 8 9 5 9-5M12 13v8"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m15 9-6 6M9 9l6 6"/></symbol>
+</svg>
+<main class="card">
+  <div class="brand"><svg class="i"><use href="#i-dir"/></svg>文件分享</div>
+{{if .Error}}
+  <div class="err">
+    <div class="big"><svg class="i"><use href="#i-x"/></svg></div>
+    <h1>{{.ErrorTitle}}</h1>
+    <p>{{.Error}}</p>
+  </div>
+{{else}}
+  <div class="head">
+    <div class="big t-{{.HeadKind}}"><svg class="i"><use href="#i-{{.HeadKind}}"/></svg></div>
+    <div>
+      <h1>{{.Title}}</h1>
+      <div class="meta">{{size .TotalSize}}{{if .IsZip}} · 下载时打包为 zip{{end}}</div>
+    </div>
+  </div>
+  {{if .Image}}<div class="pv"><img src="/s/{{.ID}}/raw" alt="{{.Title}}"></div>{{end}}
+  {{if .Items}}
+  <ul>
+    {{range .Items}}<li><svg class="i t-{{.Kind}}"><use href="#i-{{.Kind}}"/></svg><span class="n">{{.Name}}</span><span class="s">{{if .IsDir}}文件夹{{else}}{{size .Size}}{{end}}</span></li>
+    {{end}}{{if .More}}<li class="more">…还有 {{.More}} 项</li>{{end}}
+  </ul>
+  {{end}}
+  <div class="info">
+    <span><svg class="i"><use href="#i-clock"/></svg>{{.Expires}}</span>
+    {{if .Remaining}}<span><svg class="i"><use href="#i-hash"/></svg>{{.Remaining}}</span>{{end}}
+  </div>
+  <a class="dl" href="/s/{{.ID}}/dl"><svg class="i"><use href="#i-download"/></svg>下载{{if .IsZip}} zip{{end}}（{{size .TotalSize}}）</a>
+  <div class="direct">
+    直链（可以用 wget、curl 或下载工具下载{{if not .IsZip}}，支持断点续传{{end}}）：
+    <div class="row"><input id="direct" readonly value="{{.DirectURL}}"><button type="button" id="copy">复制</button></div>
+  </div>
+{{end}}
+</main>
+<script>
+(function () {
+  var b = document.getElementById('copy'), i = document.getElementById('direct');
+  if (!b) return;
+  b.onclick = function () {
+    i.select();
+    var ok = false;
+    try { if (navigator.clipboard && window.isSecureContext) { navigator.clipboard.writeText(i.value); ok = true; } else ok = document.execCommand('copy'); } catch (e) {}
+    b.textContent = ok ? '已复制' : '请按 Ctrl+C';
+    setTimeout(function () { b.textContent = '复制'; }, 2000);
+  };
+})();
+</script>
+</body>
+</html>

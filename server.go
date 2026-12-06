@@ -4,9 +4,11 @@ import (
 	"embed"
 	"encoding/json"
 	"log"
+	"mime"
 	"net"
 	"net/http"
 	"os"
+	"path"
 	"strconv"
 	"strings"
 	"time"
@@ -26,12 +28,28 @@ type Server struct {
 	limiter   *limiter
 	thumbDir  string
 	thumbSem  chan struct{}
+	shares    *shareStore
 }
 
 func (s *Server) routes() http.Handler {
 	mux := http.NewServeMux()
 
 	mux.HandleFunc("GET /login", s.handleLoginPage)
+
+	// PWA 资源：浏览器获取清单和 Service Worker 时不带登录状态，所以必须公开（内容就是仓库里的静态文件）
+	mux.HandleFunc("GET /manifest.webmanifest", staticFile("web/manifest.webmanifest", "application/manifest+json", "no-cache"))
+	mux.HandleFunc("GET /sw.js", staticFile("web/sw.js", "text/javascript; charset=utf-8", "no-cache"))
+	mux.HandleFunc("GET /offline.html", staticFile("web/offline.html", "text/html; charset=utf-8", "no-cache"))
+	mux.HandleFunc("GET /icons/{name}", staticDir("web/icons", "public, max-age=604800"))
+	mux.HandleFunc("GET /static/{name}", staticDir("web/static", "public, max-age=86400"))
+
+	// 临时下载链接：免登录访问
+	mux.HandleFunc("GET /s/{id}", s.handleSharePage)
+	mux.HandleFunc("GET /s/{id}/dl", s.handleShareDownload)
+	mux.HandleFunc("GET /s/{id}/raw", s.handleShareRaw)
+	mux.Handle("GET /api/shares", s.requireAuth(http.HandlerFunc(s.handleShareList)))
+	mux.Handle("POST /api/shares", s.requireAuth(s.csrf(s.handleShareCreate)))
+	mux.Handle("POST /api/shares/revoke", s.requireAuth(s.csrf(s.handleShareRevoke)))
 	mux.HandleFunc("POST /api/login", s.csrf(s.handleLogin))
 	mux.HandleFunc("POST /api/logout", s.csrf(s.handleLogout))
 
@@ -42,8 +60,6 @@ func (s *Server) routes() http.Handler {
 	mux.Handle("POST /api/rename", s.requireAuth(s.csrf(s.handleRename)))
 	mux.Handle("POST /api/delete", s.requireAuth(s.csrf(s.handleDelete)))
 	mux.Handle("GET /dl/{path...}", s.requireAuth(http.HandlerFunc(s.handleDownload)))
-	// 免登录下载：只给 data/pub/ 下的单个文件，见 handlePublic
-	mux.HandleFunc("GET /pub/{path...}", s.handlePublic)
 	mux.Handle("GET /view/{path...}", s.requireAuth(http.HandlerFunc(s.handleView)))
 	mux.Handle("GET /thumb/{path...}", s.requireAuth(http.HandlerFunc(s.handleThumb)))
 	mux.Handle("GET /zip", s.requireAuth(http.HandlerFunc(s.handleZipMulti)))
@@ -103,7 +119,7 @@ func servePage(w http.ResponseWriter, name string) {
 	h := w.Header()
 	h.Set("Content-Type", "text/html; charset=utf-8")
 	h.Set("Cache-Control", "no-store")
-	h.Set("Content-Security-Policy", "default-src 'self'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data: blob:; frame-ancestors 'none'")
+	h.Set("Content-Security-Policy", "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data: blob:; worker-src 'self'; manifest-src 'self'; frame-ancestors 'none'")
 	w.Write(b)
 }
 
@@ -145,6 +161,43 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 func (s *Server) handleLogout(w http.ResponseWriter, r *http.Request) {
 	http.SetCookie(w, &http.Cookie{Name: cookieName, Value: "", Path: "/", MaxAge: -1, HttpOnly: true, SameSite: http.SameSiteLaxMode})
 	writeJSON(w, map[string]any{"ok": true})
+}
+
+// staticFile 提供 web/ 下的一个固定文件。
+func staticFile(name, contentType, cache string) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		b, err := webFS.ReadFile(name)
+		if err != nil {
+			http.NotFound(w, r)
+			return
+		}
+		w.Header().Set("Content-Type", contentType)
+		w.Header().Set("Cache-Control", cache)
+		w.Write(b)
+	}
+}
+
+// staticDir 提供 web/<dir>/ 下的文件（只允许一层文件名，不能带路径）。
+func staticDir(dir, cache string) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		name := r.PathValue("name")
+		if name == "" || strings.ContainsAny(name, "/\\") || strings.HasPrefix(name, ".") {
+			http.NotFound(w, r)
+			return
+		}
+		b, err := webFS.ReadFile(dir + "/" + name)
+		if err != nil {
+			http.NotFound(w, r)
+			return
+		}
+		ct := mime.TypeByExtension(path.Ext(name))
+		if ct == "" {
+			ct = "application/octet-stream"
+		}
+		w.Header().Set("Content-Type", ct)
+		w.Header().Set("Cache-Control", cache)
+		w.Write(b)
+	}
 }
 
 // ---------- 通用工具 ----------

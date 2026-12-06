@@ -214,6 +214,119 @@ with sync_playwright() as p:
     page.wait_for_timeout(500)
     check("取消后没有留下文件", page.locator("#grid .cap:text-is('big.bin')").count() == 0)
 
+    # ---------- 临时下载链接 ----------
+    page.goto(BASE + "/#/")
+    page.wait_for_timeout(300)
+    if page.locator("#grid").is_visible():
+        page.click("#btnView")  # 前面的测试切到了网格视图，这里切回列表
+    page.wait_for_selector("#list a:text-is('notes.md')")
+    page.locator("#list tr", has=page.locator("a:text-is('notes.md')")).locator("button[title='更多操作']").click()
+    page.locator("#menu .mi", has_text="生成临时下载链接").click()
+    expect(page.locator("#dlg")).to_be_visible()
+    page.locator("#dlgBody .seg button", has_text="1 次").click()
+    page.locator("#dlgBody .seg button", has_text="1 小时").click()
+    page.wait_for_timeout(350); page.screenshot(path=f"{OUT}/19-share-create.png")
+    page.click("#dlgOk")
+    page.wait_for_selector("#dlgTitle:text-is('链接已生成')")
+    link = page.input_value("#dlgBody .linkrow input")
+    check("生成临时链接", "/s/" in link and len(link.split("/s/")[1]) == 32, link)
+    wait_until(page, "(() => { const i = document.querySelector('#dlgBody .qr img'); return i && i.naturalWidth > 0; })()")
+    check("显示二维码", True)
+    page.wait_for_timeout(350); page.screenshot(path=f"{OUT}/20-share-result.png")
+    page.click("#dlgOk")
+
+    anon = browser.new_context(accept_downloads=True)  # 没有登录状态的新浏览器
+    ap = anon.new_page()
+    ap.on("pageerror", lambda e: errors.append("anon: " + str(e)))
+    ap.goto(link)
+    body = ap.inner_text("body")
+    check("免登录打开下载页", "notes.md" in body and "还可以下载 1 次" in body, body[:200])
+    ap.wait_for_timeout(200); ap.screenshot(path=f"{OUT}/21-share-page.png")
+    with ap.expect_download() as dl:
+        ap.click("a.dl")
+    check("免登录下载内容正确", open(dl.value.path(), "rb").read() == b"# notes")
+    r = anon.request.get(link + "/dl")
+    check("下载次数用完后拒绝", r.status == 410 and "下载次数已用完" in r.text(), str(r.status))
+    r = anon.request.get(BASE + "/api/list?path=/")
+    check("免登录不能访问其他接口", r.status == 401)
+
+    # 多选生成链接（打包 zip）
+    page.locator("#list tr", has=page.locator("a:text-is('data.zip')")).locator("input.ck").click()
+    page.locator("#list tr", has=page.locator("a:text-is('文档')")).locator("input.ck").click()
+    page.click("#selShare")
+    page.click("#dlgOk")
+    page.wait_for_selector("#dlgTitle:text-is('链接已生成')")
+    link2 = page.input_value("#dlgBody .linkrow input")
+    page.click("#dlgOk")
+    page.keyboard.press("Escape")
+    r = anon.request.get(link2 + "/dl")
+    zn = sorted(zipfile.ZipFile(io.BytesIO(r.body())).namelist())
+    check("多选链接打包下载", r.status == 200 and "data.zip" in zn and "文档/a.pdf" in zn, str(zn))
+    ap.goto(link2)
+    ap.wait_for_timeout(200); ap.screenshot(path=f"{OUT}/22-share-page-multi.png")
+
+    # 管理面板：列表 + 撤销（需要点两次确认）
+    page.click("#btnShares")
+    page.wait_for_selector("#dlgBody .sitem")
+    check("管理面板列出 2 个链接", page.locator("#dlgBody .sitem").count() == 2,
+          " / ".join(page.locator("#dlgBody .sitem").all_inner_texts()).replace("\n", " "))
+    page.wait_for_timeout(350); page.screenshot(path=f"{OUT}/23-share-manage.png")
+    item = page.locator("#dlgBody .sitem", has_text="等 2 项")
+    item.locator("button[title='撤销链接']").click()
+    check("撤销需要再次确认", item.locator("button.armed").count() == 1)
+    item.locator("button.armed").click()
+    page.wait_for_selector("text=已撤销链接")
+    check("撤销后列表剩 1 个", page.locator("#dlgBody .sitem").count() == 1)
+    page.keyboard.press("Escape")
+    r = anon.request.get(link2)
+    check("撤销后链接失效", r.status == 404 and "链接无效" in r.text(), str(r.status))
+    anon.close()
+
+    # ---------- PWA ----------
+    r = ctx.request.get(BASE + "/manifest.webmanifest")
+    check("应用清单可访问", r.status == 200 and r.json()["name"] == "文件共享" and "share_target" in r.json())
+    wait_until(page, "!!(navigator.serviceWorker && navigator.serviceWorker.controller)", 15000)
+    check("Service Worker 已接管页面", True)
+    # 模拟安卓系统分享：向 /share-target 提交文件，由 Service Worker 接住
+    page.evaluate("""async () => {
+        const fd = new FormData();
+        fd.append('files', new File(['shared hello'], 'from-phone.txt', { type: 'text/plain' }));
+        await fetch('/share-target', { method: 'POST', body: fd });
+    }""")
+    page.goto(BASE + "/?shared=1")
+    page.wait_for_selector("#dlgTitle:text-is('上传分享的 1 个文件')")
+    check("分享接收对话框，默认上一次的目录", page.input_value("#dlgInput") == "/", page.input_value("#dlgInput"))
+    page.fill("#dlgInput", "/文档")
+    page.keyboard.press("Enter")
+    try:
+        page.wait_for_selector("#list a:text-is('from-phone.txt')", timeout=2500)
+    except Exception:
+        print("诊断: url=", page.url, "toasts=", toast_text(page), "dlg=", page.locator("#dlg").is_visible(),
+              page.inner_text("#dlgErr") if page.locator("#dlg").is_visible() else "", "errors=", errors, "cur=", page.evaluate("cur"), "grid=", page.evaluate("gridMode"),
+              "names=", page.evaluate("entries.map(e => e.name)"), flush=True)
+        raise
+    check("分享的文件上传到指定目录", page.evaluate("cur") == "/文档", page.evaluate("cur"))
+    check("地址栏去掉了 shared 参数", "shared" not in page.url, page.url)
+
+    # 安装说明（无头浏览器不会触发系统安装窗口，这里检查说明对话框）
+    page.evaluate("installEvt = null")
+    page.click("#btnInstall")
+    page.wait_for_selector("#dlgTitle:text-is('安装到桌面')")
+    check("安装说明对话框", page.locator("#dlgBody ol.steps li").count() >= 2)
+    page.wait_for_timeout(350); page.screenshot(path=f"{OUT}/24-install.png")
+    page.keyboard.press("Escape")
+
+    # 断网时显示离线页
+    ctx.set_offline(True)
+    try:
+        page.goto(BASE + "/")
+    except Exception:
+        pass
+    check("断网显示离线提示页", "无法连接到文件共享服务" in page.inner_text("body"))
+    ctx.set_offline(False)
+    page.goto(BASE + "/")
+    page.wait_for_selector("#list tr")
+
     # 退出登录确认框
     page.click("#btnLogout")
     check("退出登录有确认框", page.inner_text("#dlgTitle") == "退出登录")
@@ -221,7 +334,10 @@ with sync_playwright() as p:
 
     # 深色模式 + 手机布局截图
     page.emulate_media(color_scheme="dark")
-    page.click("#btnView")
+    page.goto(BASE + "/#/相册")
+    page.wait_for_timeout(300)
+    if page.locator("#grid").is_visible():
+        page.click("#btnView")
     page.wait_for_selector("#list tr")
     page.wait_for_timeout(350); page.screenshot(path=f"{OUT}/14-dark-list.png")
     page.locator("#list tr").nth(0).locator("button[title='更多操作']").click()

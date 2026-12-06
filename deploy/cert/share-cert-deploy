@@ -1,0 +1,14 @@
+#!/bin/sh
+# lego 发证、续期成功后调用：把证书复制给 fileShare（以普通用户运行）读取。
+# 安装到 /usr/local/sbin/share-cert-deploy，并修改下面三个变量。
+# 先替换私钥、再替换证书；fileShare 检测到文件变化后会自动加载新证书，不用重启。
+set -e
+DOMAIN=1-2-3-4.sslip.io            # 你的域名（和申请证书时的 -d 一致）
+RUN_USER=ubuntu                    # 运行 fileShare 的用户
+DST=/home/ubuntu/fileShare/tls     # fileShare 目录下的 tls 子目录
+
+SRC=/etc/lego/certificates
+install -d -o "$RUN_USER" -g "$RUN_USER" -m 700 "$DST"
+install -o "$RUN_USER" -g "$RUN_USER" -m 600 "$SRC/$DOMAIN.key" "$DST/key.pem.tmp" && mv -f "$DST/key.pem.tmp" "$DST/key.pem"
+install -o "$RUN_USER" -g "$RUN_USER" -m 644 "$SRC/$DOMAIN.crt" "$DST/cert.pem.tmp" && mv -f "$DST/cert.pem.tmp" "$DST/cert.pem"
+logger -t share-cert-deploy "已部署 $DOMAIN 的新证书"

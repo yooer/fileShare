@@ -1,0 +1,10 @@
+# 安装到 /etc/systemd/system/，把 1-2-3-4.sslip.io 换成你的域名。
+# lego 只在真正需要续期时（证书剩余约 1/3 有效期）才会占用 80 端口几秒钟。
+[Unit]
+Description=续期 fileShare 的 Let's Encrypt 证书
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/lego run --accept-tos --path /etc/lego --http --http.address :80 -d 1-2-3-4.sslip.io --log.format text --deploy-hook /usr/local/sbin/share-cert-deploy

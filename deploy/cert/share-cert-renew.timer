@@ -1,0 +1,11 @@
+# 安装到 /etc/systemd/system/，然后运行：sudo systemctl enable --now share-cert-renew.timer
+[Unit]
+Description=每天检查一次 fileShare 证书是否需要续期
+
+[Timer]
+OnCalendar=*-*-* 04:17:00
+RandomizedDelaySec=1h
+Persistent=true
+
+[Install]
+WantedBy=timers.target

@@ -37,7 +37,6 @@ func newTestServer(t *testing.T) (*Server, *http.ServeMux, string) {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /zip", s.handleZipMulti)
 	mux.HandleFunc("GET /dl/{path...}", s.handleDownload)
-	mux.HandleFunc("GET /pub/{path...}", s.handlePublic)
 	mux.HandleFunc("POST /api/delete", s.handleDelete)
 	return s, mux, dataDir
 }

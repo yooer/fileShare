@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>无法连接 · 文件共享</title>
+<link rel="icon" href="/icons/icon.svg" type="image/svg+xml">
+<style>
+  :root { --bg:#f6f7f9; --card:#fff; --fg:#1f2328; --muted:#6b7280; --line:#e5e7eb; --btn:#2563eb; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#0f1115; --card:#181b21; --fg:#e6e8eb; --muted:#9aa3ad; --line:#2a2f37; --btn:#3b6fe0; } }
+  body { margin:0; min-height:100vh; display:flex; align-items:center; justify-content:center; padding:16px; background:var(--bg); color:var(--fg);
+         font:15px/1.6 -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; }
+  .card { max-width:360px; text-align:center; background:var(--card); border:1px solid var(--line); border-radius:16px; padding:32px 24px; }
+  img { width:64px; height:64px; opacity:.85; }
+  h1 { font-size:18px; margin:16px 0 6px; }
+  p { color:var(--muted); margin:0 0 20px; font-size:14px; }
+  button { padding:9px 22px; border:0; border-radius:9px; background:var(--btn); color:#fff; font:inherit; cursor:pointer; }
+</style>
+</head>
+<body>
+<div class="card">
+  <img src="/icons/icon.svg" alt="">
+  <h1>无法连接到文件共享服务</h1>
+  <p>请检查网络连接，或者确认服务器正在运行。</p>
+  <button onclick="location.reload()">重新连接</button>
+</div>
+</body>
+</html>

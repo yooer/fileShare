@@ -29,6 +29,9 @@ func main() {
 	rootDir := flag.String("root", "data", "文件存储目录")
 	authPath := flag.String("auth", "auth.json", "账号配置文件路径")
 	cacheDir := flag.String("cache", "cache", "缩略图缓存目录（不要放在存储目录里）")
+	sharesPath := flag.String("shares", "shares.json", "临时下载链接的保存文件（不要放在存储目录里）")
+	tlsCert := flag.String("tls-cert", "", "TLS 证书文件（PEM）。和 -tls-key 一起设置后启用 HTTPS，同一端口的 HTTP 请求会自动跳转到 HTTPS")
+	tlsKey := flag.String("tls-key", "", "TLS 私钥文件（PEM）")
 	ttl := flag.Duration("session-ttl", 7*24*time.Hour, "登录有效期")
 	flag.BoolVar(&trustProxy, "trust-proxy", false, "部署在反向代理（Caddy/Nginx）后面时开启：从 X-Forwarded-For 取客户端 IP。必须同时让服务只监听 127.0.0.1")
 	maxUpload := sizeFlag(2 << 30)
@@ -84,14 +87,34 @@ func main() {
 		thumbDir:  thumbDir,
 		thumbSem:  make(chan struct{}, thumbWorkers),
 	}
-	srv := &http.Server{
-		Addr:              *addr,
-		Handler:           s.routes(),
-		ReadHeaderTimeout: 15 * time.Second,
-		IdleTimeout:       2 * time.Minute,
+	if s.shares, err = loadShares(*sharesPath); err != nil {
+		log.Fatalf("读取临时链接失败: %v", err)
 	}
-	log.Printf("share 已启动: 监听 %s, 存储目录 %s, 上传上限 %s", *addr, absRoot, maxUpload.String())
-	log.Fatal(srv.ListenAndServe())
+	go s.shares.cleanupLoop()
+
+	newSrv := func(h http.Handler) *http.Server {
+		return &http.Server{Handler: h, ReadHeaderTimeout: 15 * time.Second, IdleTimeout: 2 * time.Minute}
+	}
+	if (*tlsCert == "") != (*tlsKey == "") {
+		log.Fatal("-tls-cert 和 -tls-key 必须同时设置")
+	}
+	if *tlsCert == "" {
+		srv := newSrv(s.routes())
+		srv.Addr = *addr
+		log.Printf("share 已启动（HTTP）: 监听 %s, 存储目录 %s, 上传上限 %s", *addr, absRoot, maxUpload.String())
+		log.Fatal(srv.ListenAndServe())
+	}
+	certs, err := newCertReloader(*tlsCert, *tlsKey)
+	if err != nil {
+		log.Fatalf("加载 TLS 证书失败: %v", err)
+	}
+	ln, err := net.Listen("tcp", *addr)
+	if err != nil {
+		log.Fatal(err)
+	}
+	log.Printf("share 已启动（HTTPS，%s 上的 HTTP 请求会跳转到 https://%s）: 存储目录 %s, 上传上限 %s, 证书到期 %s",
+		*addr, certs.host(), absRoot, maxUpload.String(), certs.cert.Leaf.NotAfter.Format("2006-01-02"))
+	log.Fatal(serveDual(ln, s.routes(), certs, newSrv))
 }
 
 func isLoopback(host string) bool {

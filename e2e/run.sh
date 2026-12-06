@@ -23,7 +23,7 @@ open(os.path.join(d,"data.zip"),"wb").write(b"PK\x05\x06"+b"\x00"*18)
 open(os.path.join(d,"文档","a.pdf"),"wb").write(b"%PDF-1.4")
 PY
 printf 'e2e\ne2epass123\ne2epass123\n' | /tmp/share-e2e-bin passwd -auth $T/auth.json >/dev/null
-/tmp/share-e2e-bin -addr 127.0.0.1:18090 -root $T/data -auth $T/auth.json -cache $T/cache > $T/server.log 2>&1 &
+/tmp/share-e2e-bin -addr 127.0.0.1:18090 -root $T/data -auth $T/auth.json -cache $T/cache -shares $T/shares.json > $T/server.log 2>&1 &
 SP=$!
 sleep 1
 rm -rf ~/share-e2e-shots
@@ -32,6 +32,7 @@ set +e
 RC=${PIPESTATUS[0]}
 kill $SP
 echo "--- 服务端非 2xx/3xx 日志 ---"; grep -E ' (4|5)[0-9][0-9] ' $T/server.log | tail -8
+echo "--- 临时链接日志 ---"; grep -E "临时链接|/api/shares|upload" $T/server.log | tail -8
 ls ~/share-e2e-shots | wc -l
 rm -rf $T /tmp/share-e2e-bin
 exit $RC

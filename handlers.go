@@ -402,32 +402,6 @@ func (s *Server) handleDownload(w http.ResponseWriter, r *http.Request) {
 	http.ServeContent(w, r, name, st.ModTime(), f)
 }
 
-// handlePublic 免登录下载 data/pub/ 下的单个文件，给没有账号的机器（如服务器上 wget）用。
-// 不列目录、不打包，找不到和是目录都统一返回 404，不透露 pub 里有什么。
-// 文件放在随机名的子目录里（如 pub/<随机串>/文件名），地址不外传就猜不到；用完在网页上删掉即可。
-func (s *Server) handlePublic(w http.ResponseWriter, r *http.Request) {
-	rel, err := toRel(r.PathValue("path"))
-	if err != nil || rel == "." {
-		http.NotFound(w, r)
-		return
-	}
-	rel = "pub/" + rel
-	st, err := s.root.Stat(rel)
-	if err != nil || st.IsDir() {
-		http.NotFound(w, r)
-		return
-	}
-	f, err := s.root.Open(rel)
-	if err != nil {
-		http.NotFound(w, r)
-		return
-	}
-	defer f.Close()
-	name := path.Base(rel)
-	w.Header().Set("Content-Disposition", contentDisposition("attachment", name))
-	http.ServeContent(w, r, name, st.ModTime(), f)
-}
-
 func httpFSError(w http.ResponseWriter, err error) {
 	if errors.Is(err, fs.ErrNotExist) {
 		http.Error(w, "文件不存在", http.StatusNotFound)
