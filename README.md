@@ -11,7 +11,7 @@
 - [快速开始](#快速开始)
 - [部署教程](#部署教程)
   - [1. 准备服务器](#1-准备服务器)
-  - [2. 安装 Go 并编译](#2-安装-go-并编译)
+  - [2. 下载程序](#2-下载程序)
   - [3. 设置账号密码](#3-设置账号密码)
   - [4. 试运行](#4-试运行)
   - [5. 注册为系统服务（开机自启）](#5-注册为系统服务开机自启)
@@ -73,15 +73,28 @@
 
 ## 快速开始
 
-需要 Go 1.25 或更高版本。
+到 [Releases 页面](https://github.com/yooer/fileShare/releases/latest) 下载对应平台的压缩包，解压后就能运行，不需要安装 Go 或任何依赖。
+
+| 平台 | 文件 |
+|---|---|
+| Linux x86_64（大多数云服务器和 PC） | `fileShare_<版本>_linux_amd64.tar.gz` |
+| Linux ARM 64 位（ARM 云服务器、树莓派 4/5） | `fileShare_<版本>_linux_arm64.tar.gz` |
+| Linux ARM 32 位（老款树莓派） | `fileShare_<版本>_linux_armv7.tar.gz` |
+| Windows | `fileShare_<版本>_windows_amd64.zip` |
+| macOS（Intel / M 系列） | `fileShare_<版本>_darwin_amd64.tar.gz` / `fileShare_<版本>_darwin_arm64.tar.gz` |
 
 ```bash
-git clone https://github.com/yooer/fileShare.git
+# 以 Linux x86_64 为例，<版本> 换成 Releases 页面上的版本号，比如 v1.0.0
+wget https://github.com/yooer/fileShare/releases/download/<版本>/fileShare_<版本>_linux_amd64.tar.gz
+tar -xzf fileShare_<版本>_linux_amd64.tar.gz      # 解压出 fileShare 目录
 cd fileShare
-go build -o share .
 ./share passwd          # 设置用户名和密码，保存到 auth.json
 ./share                 # 默认监听 8090 端口，文件存放在 ./data
 ```
+
+Windows 解压后在命令提示符或 PowerShell 里运行 `share.exe passwd` 和 `share.exe`。
+
+也可以从源码编译（需要 Go 1.25 或更高版本）：`git clone https://github.com/yooer/fileShare.git && cd fileShare && go build -o share .`
 
 浏览器打开 `http://服务器IP:8090`，登录后就能使用。要长期运行，请继续看下面的部署教程。
 
@@ -91,15 +104,39 @@ go build -o share .
 
 ### 1. 准备服务器
 
-- 一台 Linux 服务器（云服务器或家里的机器都可以），64 位 x86 或 ARM 架构
+- 一台 Linux 服务器（云服务器、家里的电脑或树莓派都可以），x86_64、ARM64 或 32 位 ARMv7 架构
 - 内存建议 1GB 以上（生成超大图片的缩略图时比较占内存），磁盘空间取决于你要存多少文件
 - 用一个**普通用户**登录（不建议用 root 运行服务），下面以用户 `ubuntu` 为例
 
-### 2. 安装 Go 并编译
+### 2. 下载程序
+
+**方式 A：下载编译好的版本（推荐）**
+
+先确认服务器架构：
+
+```bash
+uname -m      # x86_64 → amd64；aarch64 → arm64；armv7l → armv7
+```
+
+到 [Releases 页面](https://github.com/yooer/fileShare/releases/latest) 找到最新版本号，下载并解压到家目录：
+
+```bash
+cd ~
+VER=v1.0.0          # 换成最新版本号
+ARCH=amd64          # 换成上一步查到的架构
+wget https://github.com/yooer/fileShare/releases/download/$VER/fileShare_${VER}_linux_${ARCH}.tar.gz
+tar -xzf fileShare_${VER}_linux_${ARCH}.tar.gz     # 解压出 ~/fileShare 目录
+rm fileShare_${VER}_linux_${ARCH}.tar.gz
+~/fileShare/share -version                        # 显示版本号说明程序可以运行
+```
+
+压缩包里有程序 `share`、README 和 `deploy/`（systemd 服务和证书续期的模板）。程序是静态编译的，不依赖系统库，各种发行版都能直接运行。
+
+> 国内服务器访问 GitHub 慢的话，可以先在自己电脑上下载，再用 `scp` 上传到服务器后解压。想确认下载的文件完整，可以同时下载 `SHA256SUMS`，运行 `sha256sum -c SHA256SUMS --ignore-missing`。
+
+**方式 B：从源码编译**
 
 Go 只在编译时需要，编译出来的 `share` 是独立的可执行文件，运行时不需要 Go。
-
-**方式 A：直接在服务器上编译（推荐）**
 
 ```bash
 # 安装 Go（版本号可以在 https://go.dev/dl/ 查最新的）
@@ -118,14 +155,7 @@ go build -o share .
 
 > 国内服务器下载慢的话，可以从 `https://golang.google.cn/dl/` 下载 Go。程序不依赖第三方库，所以编译时不需要配置 GOPROXY。
 
-**方式 B：在自己电脑上交叉编译，再上传**
-
-```bash
-GOOS=linux GOARCH=amd64 go build -o share .     # ARM 服务器用 GOARCH=arm64
-ssh ubuntu@服务器IP 'mkdir -p ~/fileShare'
-scp share ubuntu@服务器IP:~/fileShare/
-scp deploy/share.service ubuntu@服务器IP:~/fileShare/
-```
+也可以在自己电脑上交叉编译后上传：`GOOS=linux GOARCH=arm64 go build -o share .`（`GOARCH` 按服务器架构选择）。
 
 ### 3. 设置账号密码
 
@@ -142,7 +172,7 @@ cd ~/fileShare
 ./share -addr :8090
 ```
 
-看到 `share 已启动: 监听 :8090 ...` 说明启动成功。在浏览器打开 `http://服务器IP:8090` 测试登录和上传，确认没问题后按 `Ctrl+C` 停止，接着注册为服务。
+看到 `share v1.0.0 已启动（HTTP）: 监听 :8090 ...` 说明启动成功。在浏览器打开 `http://服务器IP:8090` 测试登录和上传，确认没问题后按 `Ctrl+C` 停止，接着注册为服务。
 
 > 如果浏览器打不开，多半是防火墙没放行，先看第 6 步。
 
@@ -153,7 +183,7 @@ cd ~/fileShare
 ```bash
 mkdir -p ~/.config/systemd/user
 cp ~/fileShare/deploy/share.service ~/.config/systemd/user/
-# 如果代码不在 ~/fileShare，先编辑这个文件里的 WorkingDirectory 和 ExecStart 两处路径
+# 如果程序不在 ~/fileShare，先编辑这个文件里的 WorkingDirectory 和 ExecStart 两处路径
 
 systemctl --user daemon-reload
 systemctl --user enable --now share       # 立即启动，并设置开机自启
@@ -339,7 +369,8 @@ server {
 | 查看实时日志 | `journalctl --user -u share -f` |
 | 重启 | `systemctl --user restart share` |
 | 修改密码 | `cd ~/fileShare && ./share passwd && systemctl --user restart share`（所有已登录的设备都要重新登录） |
-| 升级到新版本 | `cd ~/fileShare && git pull && go build -o share . && systemctl --user restart share` |
+| 查看版本 | `~/fileShare/share -version` |
+| 升级到新版本 | 下载的版本：按第 2 步下载新版本，解压到同一个位置（只会覆盖程序、README 和 `deploy/`，`data/`、`auth.json` 等数据不受影响），然后 `systemctl --user restart share`<br>源码编译的版本：`cd ~/fileShare && git pull && go build -o share . && systemctl --user restart share` |
 | 清理缩略图缓存 | `rm -rf ~/fileShare/cache`（会自动重新生成） |
 | 查看证书到期时间 | `openssl x509 -in ~/fileShare/tls/cert.pem -noout -enddate` |
 | 查看自动续期状态 | `systemctl list-timers share-cert-renew.timer` 和 `sudo journalctl -u share-cert-renew -n 5` |
@@ -369,6 +400,7 @@ server {
 ```
 ./share [参数]                启动服务
 ./share passwd [-auth 文件]   设置账号密码
+./share -version              显示版本号
 ```
 
 | 参数 | 默认值 | 说明 |
@@ -452,6 +484,14 @@ SHARE_DIR=$PWD bash e2e/run.sh          # 截图保存在 ~/share-e2e-shots/
 
 脚本会用临时账号、临时数据和 18090 端口另外启动一个实例，不会影响正在运行的服务。
 
+**发布新版本**：推送一个 `v` 开头的标签，GitHub Actions 会先跑单元测试，再编译所有平台，然后发布到 Releases：
+
+```bash
+git tag v1.0.1 && git push origin v1.0.1
+```
+
+本地打包可以运行 `scripts/release.sh v1.0.1`，结果在 `dist/` 目录。
+
 ## 项目结构
 
 ```
@@ -470,6 +510,8 @@ SHARE_DIR=$PWD bash e2e/run.sh          # 截图保存在 ~/share-e2e-shots/
 │   ├── manifest.webmanifest、offline.html、icons/   PWA 清单、离线页、图标
 │   └── static/qrcode.js   二维码库（qrcode-generator，MIT 协议）
 ├── deploy/            systemd 服务模板；cert/ 里是证书部署和自动续期的模板
+├── scripts/release.sh 交叉编译所有平台并打包到 dist/
+├── .github/workflows/ 推送 v* 标签时自动编译并发布到 Releases
 ├── e2e/               Playwright 端到端测试
 ├── docs/screenshots/  README 截图
 └── *_test.go          单元测试

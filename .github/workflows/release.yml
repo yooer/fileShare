@@ -1,0 +1,32 @@
+# 推送 v 开头的标签（如 v1.0.0）时，编译所有平台并发布到 GitHub Releases。
+name: release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+
+      - name: 测试
+        run: go vet . && go test .
+
+      - name: 编译打包
+        run: scripts/release.sh "$GITHUB_REF_NAME"
+
+      - name: 发布
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" dist/*.tar.gz dist/*.zip dist/SHA256SUMS \
+            --title "$GITHUB_REF_NAME" --notes-file .github/release-notes.md

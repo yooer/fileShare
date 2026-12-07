@@ -8,12 +8,20 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strconv"
 	"strings"
 	"time"
 )
 
+// version 在发布时由 -ldflags "-X main.version=v1.2.3" 写入；自己编译的默认是 dev。
+var version = "dev"
+
 func main() {
+	if len(os.Args) > 1 && (os.Args[1] == "version" || os.Args[1] == "-version" || os.Args[1] == "--version") {
+		fmt.Printf("fileShare %s (%s/%s)\n", version, runtime.GOOS, runtime.GOARCH)
+		return
+	}
 	if len(os.Args) > 1 && os.Args[1] == "passwd" {
 		fs := flag.NewFlagSet("passwd", flag.ExitOnError)
 		authPath := fs.String("auth", "auth.json", "账号配置文件路径")
@@ -37,7 +45,7 @@ func main() {
 	maxUpload := sizeFlag(2 << 30)
 	flag.Var(&maxUpload, "max-upload", "单次上传请求大小上限，如 2GB、500MB")
 	flag.Usage = func() {
-		fmt.Fprintf(os.Stderr, "用法:\n  %s [参数]        启动服务\n  %s passwd [-auth 文件]  设置账号密码\n\n参数:\n", os.Args[0], os.Args[0])
+		fmt.Fprintf(os.Stderr, "用法:\n  %s [参数]        启动服务\n  %s passwd [-auth 文件]  设置账号密码\n  %s -version       显示版本号\n\n参数:\n", os.Args[0], os.Args[0], os.Args[0])
 		flag.PrintDefaults()
 	}
 	flag.Parse()
@@ -101,7 +109,7 @@ func main() {
 	if *tlsCert == "" {
 		srv := newSrv(s.routes())
 		srv.Addr = *addr
-		log.Printf("share 已启动（HTTP）: 监听 %s, 存储目录 %s, 上传上限 %s", *addr, absRoot, maxUpload.String())
+		log.Printf("share %s 已启动（HTTP）: 监听 %s, 存储目录 %s, 上传上限 %s", version, *addr, absRoot, maxUpload.String())
 		log.Fatal(srv.ListenAndServe())
 	}
 	certs, err := newCertReloader(*tlsCert, *tlsKey)
@@ -112,8 +120,8 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
-	log.Printf("share 已启动（HTTPS，%s 上的 HTTP 请求会跳转到 https://%s）: 存储目录 %s, 上传上限 %s, 证书到期 %s",
-		*addr, certs.host(), absRoot, maxUpload.String(), certs.cert.Leaf.NotAfter.Format("2006-01-02"))
+	log.Printf("share %s 已启动（HTTPS，%s 上的 HTTP 请求会跳转到 https://%s）: 存储目录 %s, 上传上限 %s, 证书到期 %s",
+		version, *addr, certs.host(), absRoot, maxUpload.String(), certs.cert.Leaf.NotAfter.Format("2006-01-02"))
 	log.Fatal(serveDual(ln, s.routes(), certs, newSrv))
 }
 
