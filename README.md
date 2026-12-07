@@ -25,6 +25,7 @@
 - [安全说明](#安全说明)
 - [开发与测试](#开发与测试)
 - [项目结构](#项目结构)
+- [许可证](#许可证)
 
 ## 功能
 
@@ -514,7 +515,12 @@ git tag v1.0.1 && git push origin v1.0.1
 ├── .github/workflows/ 推送 v* 标签时自动编译并发布到 Releases
 ├── e2e/               Playwright 端到端测试
 ├── docs/screenshots/  README 截图
+├── LICENSE            MIT 许可证
 └── *_test.go          单元测试
 ```
 
 运行时会生成以下文件，都已加入 `.gitignore`：`share`（程序本身）、`data/`（上传的文件）、`auth.json`（账号）、`shares.json`（临时链接）、`cache/`（缩略图缓存）、`tls/`（证书）。
+
+## 许可证
+
+[MIT](LICENSE)。可以自由使用、修改和分发，包括商业用途，只需要保留原来的版权声明和许可证文本。
